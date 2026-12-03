@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { @apply bg-slate-50 text-slate-800 antialiased; font-feature-settings: 'cv11', 'ss01'; }
+  html { transition: background-color .2s ease; }
+  ::selection { @apply bg-brand-500/25; }
+  /* Thin, theme-aware scrollbars */
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--slate-300)) transparent; }
+  input[type='checkbox'], input[type='radio'] { accent-color: theme('colors.brand.600'); }
+  :focus-visible { outline: 2px solid theme('colors.brand.500'); outline-offset: 2px; }
+}
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition duration-150 active:scale-[.98] disabled:pointer-events-none disabled:opacity-50; }
+  .btn-primary { @apply btn bg-brand-600 text-white shadow-brand hover:bg-brand-500; }
+  .btn-secondary { @apply btn bg-surface text-slate-700 shadow-sm ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:ring-slate-300; }
+  .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100 hover:text-slate-900; }
+  .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-500; }
+  .btn-sm { @apply rounded-md px-2.5 py-1.5 text-xs; }
+
+  .input {
+    @apply block w-full rounded-lg border-0 bg-surface px-3 py-2 text-sm text-slate-900 shadow-sm outline-none ring-1 ring-inset ring-slate-200
+      transition placeholder:text-slate-400 hover:ring-slate-300 focus:ring-2 focus:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  /* Custom chevron so the arrow never collides with the selected text */
+  select.input {
+    @apply cursor-pointer appearance-none truncate pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2364748b'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
+    background-position: right .6rem center; background-repeat: no-repeat; background-size: 1.1rem;
+  }
+  .dark select.input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2394a3b8'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E"); }
+  select.input[multiple] { @apply pr-3; background-image: none; }
+  select.input option { @apply bg-surface text-slate-900; }
+  textarea.input { @apply min-h-[2.5rem] leading-relaxed; }
+
+  .label { @apply mb-1.5 block text-xs font-medium text-slate-600; }
+  .card { @apply rounded-2xl bg-surface shadow-card ring-1 ring-slate-200/80; }
+  .th { @apply whitespace-nowrap px-4 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500; }
+  .td { @apply px-4 py-3 text-sm; }
+  .kbd { @apply rounded border border-slate-200 bg-slate-50 px-1.5 font-mono text-[10px] text-slate-500; }
+}
+
+/* ---------- Dark mode: plain white surfaces become the dark surface ---------- */
+.dark .bg-white, .dark .hover\:bg-white:hover { background-color: rgb(var(--surface)); }
+.dark .shadow-card { box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 1px 3px rgb(0 0 0 / .4); }
+.dark .shadow-pop, .dark .shadow-2xl, .dark .shadow-xl { box-shadow: 0 16px 40px -8px rgb(0 0 0 / .6); }
+.dark .shadow-brand { box-shadow: 0 4px 14px -4px rgb(99 102 241 / .5); }
+
+/* Recharts */
+.recharts-default-tooltip { @apply !rounded-xl !border-slate-200 !bg-surface !shadow-pop; }
+.recharts-tooltip-label { @apply !text-slate-900; }
+.recharts-tooltip-cursor { fill: rgb(var(--slate-100)); }
+
+/* Toolbar selects size to their content but never sprawl */
+select.input.w-auto { max-width: 15rem; min-width: 8rem; }
+
+/* Avatars: hue comes from the name (--h); tones adapt to the theme */
+.avatar { background: hsl(var(--h) 80% 94%); color: hsl(var(--h) 55% 35%); }
+.dark .avatar { background: hsl(var(--h) 45% 22%); color: hsl(var(--h) 85% 80%); }
+/* Rings used as "cut-outs" against the card background */
+.dark .ring-white { --tw-ring-color: rgb(var(--surface)); }

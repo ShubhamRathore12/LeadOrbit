@@ -1,0 +1,382 @@
+// LeadOrbit data model.
+// Dev uses SQLite for zero-setup. For production switch provider to "postgresql"
+// and point DATABASE_URL at Postgres — no other changes needed.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  name         String
+  email        String     @unique
+  passwordHash String
+  passwordChangedAt DateTime? // tokens issued before this are rejected
+  role         String     @default("AGENT") // ADMIN | MANAGER | AGENT
+  active       Boolean    @default(true)
+  inRoundRobin Boolean    @default(true)
+  phone        String?
+  createdAt    DateTime   @default(now())
+  leads        Lead[]
+  activities   Activity[]
+  tasks        Task[]     @relation("TaskAssignee")
+  @@index([orgId])
+  mailboxes    Mailbox[]
+}
+
+model Stage {
+  id        String  @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  name      String
+  order     Int
+  color     String  @default("#6366f1")
+  type      String  @default("OPEN") // OPEN | WON | LOST
+  leads     Lead[]
+  @@index([orgId])
+}
+
+model Lead {
+  id             String     @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  firstName      String
+  lastName       String     @default("")
+  email          String?
+  phone          String?
+  phoneNorm      String? // last 10 digits, for matching WhatsApp/telephony/dedupe
+  company        String?
+  jobTitle       String?
+  city           String?
+  country        String?
+  website        String?
+  source         String     @default("Manual")
+  campaign       String?
+  value          Float      @default(0)
+  score          Int        @default(0)
+  tags           String     @default("") // comma separated
+  custom         String     @default("{}") // JSON of custom field values
+  emailOptOut    Boolean    @default(false)
+  waOptOut       Boolean    @default(false)
+  emailBouncedAt DateTime?  // hard bounce: suppressed from bulk email until cleared
+  stageId        String
+  stage          Stage      @relation(fields: [stageId], references: [id])
+  ownerId        String?
+  owner          User?      @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  lastActivityAt DateTime?
+  convertedAt    DateTime?
+  firstResponseAt DateTime? // first outbound engagement by a rep
+  slaDueAt       DateTime?  // first-response SLA deadline
+  slaBreachedAt  DateTime?
+  slaWarned      Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  activities     Activity[]
+  tasks          Task[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([phoneNorm])
+  @@index([stageId])
+  @@index([ownerId])
+  @@index([orgId])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  type      String   // NOTE | CALL | EMAIL | MEETING | WHATSAPP | SMS | STAGE_CHANGE | OWNER_CHANGE | FORM | SYSTEM
+  subject   String?
+  body      String?
+  meta      String   @default("{}") // JSON
+  externalId String? // provider message id (email Message-ID, WhatsApp wamid) for dedupe
+  threadId  String?  // email thread root Message-ID
+  mailboxId String?
+  createdAt DateTime @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([orgId, externalId])
+  @@index([orgId, type, createdAt])
+  @@index([orgId])
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  title       String
+  description String?
+  type        String    @default("FOLLOW_UP") // CALL | EMAIL | MEETING | FOLLOW_UP
+  priority    String    @default("MEDIUM") // LOW | MEDIUM | HIGH
+  status      String    @default("OPEN") // OPEN | DONE
+  dueAt       DateTime
+  completedAt DateTime?
+  reminded    Boolean   @default(false)
+  leadId      String?
+  lead        Lead?     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assigneeId  String
+  assignee    User      @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@index([assigneeId, status, dueAt])
+  @@index([orgId])
+}
+
+model Automation {
+  id         String    @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  name       String
+  active     Boolean   @default(true)
+  trigger    String    // LEAD_CREATED | STAGE_CHANGED | LEAD_UPDATED
+  conditions String    @default("[]") // JSON [{field, op, value}]
+  actions    String    @default("[]") // JSON [{type, params}]
+  runCount   Int       @default(0)
+  lastRunAt  DateTime?
+  createdAt  DateTime  @default(now())
+  @@index([orgId])
+}
+
+model ScoringRule {
+  id     String  @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  name   String
+  field  String  // lead field, or activity:<TYPE>
+  op     String  // exists | equals | contains | gte
+  value  String  @default("")
+  points Int
+  active Boolean @default(true)
+  @@index([orgId])
+}
+
+model EmailTemplate {
+  id        String   @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  name      String
+  subject   String
+  body      String
+  createdAt DateTime @default(now())
+  @@index([orgId])
+}
+
+model Form {
+  id          String   @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  name        String
+  title       String
+  description String?
+  fields      String   @default("[]") // JSON [{name,label,type,required}]
+  source      String   @default("Website")
+  submissions Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  @@index([orgId])
+}
+
+model Setting {
+  orgId String @default("")
+  key   String
+  value String
+
+  @@id([orgId, key])
+}
+
+model CustomField {
+  id         String  @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  key        String  @unique
+  label      String
+  type       String  @default("text") // text | number | date | select | checkbox | textarea
+  options    String  @default("[]") // JSON string[] for select
+  required   Boolean @default(false)
+  showInList Boolean @default(false)
+  order      Int     @default(0)
+  @@index([orgId])
+  @@unique([orgId, key])
+}
+
+model Webhook {
+  id         String            @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  name       String
+  url        String
+  events     String            // comma separated, or "*"
+  secret     String
+  active     Boolean           @default(true)
+  source     String            @default("manual") // manual | zapier | make | n8n
+  createdAt  DateTime          @default(now())
+  deliveries WebhookDelivery[]
+  @@index([orgId])
+}
+
+model WebhookDelivery {
+  id         String   @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  webhookId  String
+  webhook    Webhook  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  event      String
+  payload    String
+  statusCode Int?
+  success    Boolean  @default(false)
+  attempts   Int      @default(0)
+  response   String?
+  createdAt  DateTime @default(now())
+
+  @@index([webhookId, createdAt])
+  @@index([orgId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  userId    String
+  type      String
+  title     String
+  body      String?
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read, createdAt])
+  @@index([orgId])
+}
+
+model Campaign {
+  id          String    @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  name        String
+  channel     String    @default("EMAIL") // EMAIL | WHATSAPP
+  templateId  String?   // email template
+  waTemplate  String?   // JSON {name, language, params[]} for WhatsApp
+  subject     String?   // custom email subject (instead of a template)
+  body        String?   // custom email body
+  mailboxId   String?   // send from this connected mailbox (else owner's / workspace SMTP)
+  skippedCount Int      @default(0)
+  queuedCount    Int     @default(0)
+  deliveredCount Int     @default(0)
+  bouncedCount   Int     @default(0)
+  pauseReason    String?
+  filters     String    @default("{}")
+  status      String    @default("DRAFT") // DRAFT | SENDING | SENT | FAILED
+  audience    Int       @default(0)
+  sentCount   Int       @default(0)
+  failedCount Int       @default(0)
+  openCount   Int       @default(0)
+  createdById String?
+  createdAt   DateTime  @default(now())
+  sentAt      DateTime?
+  deliveries  Delivery[]
+  @@index([orgId])
+}
+
+/// One row per recipient of a campaign: the outbox (source of truth for the queue) and the delivery report.
+model Delivery {
+  id          String    @id @default(cuid())
+  orgId       String    @default("") // set automatically by the tenant extension
+  campaignId  String
+  campaign    Campaign  @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId      String
+  channel     String    // EMAIL | WHATSAPP
+  to          String?
+  status      String    @default("QUEUED") // QUEUED | SENDING | SENT | DELIVERED | OPENED | READ | BOUNCED | FAILED
+  error       String?
+  attempts    Int       @default(0)
+  activityId  String?
+  externalId  String?   // email Message-ID / WhatsApp wamid
+  enqueuedAt  DateTime? // null = not yet handed to the message broker (the sweeper publishes it)
+  sentAt      DateTime?
+  deliveredAt DateTime?
+  openedAt    DateTime?
+  bouncedAt   DateTime?
+  failedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  @@unique([campaignId, leadId])
+  @@index([orgId, campaignId, status])
+  @@index([externalId])
+  @@index([activityId])
+  @@index([status, enqueuedAt])
+}
+
+model SavedView {
+  id        String   @id @default(cuid())
+  orgId        String   @default("") // set automatically by the tenant extension
+  userId    String
+  name      String
+  filters   String   @default("{}")
+  shared    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  @@index([orgId])
+}
+
+// ---------- SaaS tenancy & billing ----------
+model Organization {
+  id                    String    @id @default(cuid())
+  name                  String
+  slug                  String    @unique
+  plan                  String    @default("TRIAL") // TRIAL | STARTER | GROWTH | ENTERPRISE
+  status                String    @default("TRIALING") // TRIALING | ACTIVE | PAST_DUE | CANCELLED | EXPIRED
+  trialEndsAt           DateTime?
+  currentPeriodEnd      DateTime?
+  billingProvider       String?   // razorpay | demo
+  billingSubscriptionId String?
+  billingEmail          String?
+  createdAt             DateTime  @default(now())
+}
+
+model BillingEvent {
+  id          String   @id @default(cuid())
+  orgId       String
+  type        String   // subscription.activated | payment.captured | plan.changed | ...
+  plan        String?
+  amount      Int?     // minor units (paise)
+  currency    String   @default("INR")
+  providerRef String?
+  createdAt   DateTime @default(now())
+
+  @@index([orgId, createdAt])
+}
+
+/// A connected email account (IMAP/SMTP, Google or Microsoft OAuth). Synced into lead timelines.
+model Mailbox {
+  id             String    @id @default(cuid())
+  orgId          String    @default("") // set automatically by the tenant extension
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email          String
+  displayName    String    @default("")
+  provider       String    @default("imap") // imap | google | microsoft
+  imapHost       String    @default("")
+  imapPort       Int       @default(993)
+  imapSecure     Boolean   @default(true)
+  smtpHost       String    @default("")
+  smtpPort       Int       @default(465)
+  smtpSecure     Boolean   @default(true)
+  username       String    @default("")
+  secret         String    @default("") // AES-GCM encrypted password or OAuth refresh token
+  accessToken    String    @default("") // encrypted OAuth access token
+  tokenExpiresAt DateTime?
+  shared         Boolean   @default(false) // team inbox: visible to managers/admins, usable as a campaign sender
+  createLeads    Boolean   @default(true)  // create leads from unknown senders
+  status         String    @default("active") // active | error | paused
+  lastError      String?
+  lastSyncAt     DateTime?
+  inboxUidValidity String  @default("")
+  inboxLastUid   Int       @default(0)
+  sentFolder     String    @default("")
+  sentUidValidity String   @default("")
+  sentLastUid    Int       @default(0)
+  dailyLimit     Int       @default(400)
+  sentToday      Int       @default(0)
+  sentDay        String    @default("")
+  createdAt      DateTime  @default(now())
+
+  @@unique([orgId, email])
+  @@index([orgId])
+}

@@ -1,0 +1,10 @@
+{
+  "name": "leadorbit-zapier",
+  "version": "1.0.0",
+  "description": "LeadOrbit CRM integration for Zapier",
+  "main": "index.js",
+  "private": true,
+  "scripts": { "test": "zapier test", "push": "zapier push", "validate": "zapier validate" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "zapier-platform-core": "^15.19.0" }
+}

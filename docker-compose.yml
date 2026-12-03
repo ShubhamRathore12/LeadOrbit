@@ -1,0 +1,24 @@
+# Local / single-server infrastructure for LeadOrbit.
+#   RABBITMQ_PASSWORD=$(openssl rand -hex 16) docker compose up -d rabbitmq
+# then in apps/api/.env:  RABBITMQ_URL="amqp://leadorbit:<that password>@localhost:5672"
+# Management UI: http://localhost:15672 (same credentials). Bound to localhost only.
+services:
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: leadorbit
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  rabbitmq-data:
