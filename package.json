@@ -2,7 +2,7 @@
   "name": "leadorbit",
   "private": true,
   "version": "1.0.0",
-  "description": "LeadOrbit \u2014 lead management & sales CRM",
+  "description": "LeadOrbit — lead management & sales CRM",
   "workspaces": [
     "apps/api",
     "apps/web"
@@ -11,7 +11,9 @@
     "setup": "npm install && npm run db:setup -w apps/api",
     "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev -w apps/api\" \"npm run dev -w apps/web\"",
     "build": "npm run build -w apps/api && npm run build -w apps/web",
-    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web"
+    "typecheck": "npm run typecheck -w apps/api && npm run typecheck -w apps/web",
+    "build:prod": "node apps/api/scripts/db.mjs generate && npm run build -w apps/web",
+    "start:prod": "node apps/api/scripts/db.mjs push && npm run start -w apps/api"
   },
   "devDependencies": {
     "concurrently": "^9.2.5"
@@ -23,5 +25,8 @@
     "fsevents@2.3.3": true,
     "esbuild@0.28.2": true,
     "esbuild@0.25.12": true
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

@@ -142,6 +142,23 @@ curl -X POST http://localhost:4000/api/public/leads \
   -d '{"name":"Asha Verma","email":"asha@example.com","phone":"+919800000000","source":"Facebook Ads"}'
 ```
 
+## Deploy for free (Render + Neon)
+
+One Render web service runs the API and serves the built web app on the same URL. Data lives in a free Neon Postgres database, because Render's free disk is wiped on every restart.
+
+1. **Database.** Create a project at [neon.tech](https://neon.tech). Copy the **direct** connection string (turn "Connection pooling" off), for example `postgresql://user:pass@ep-xxx.region.aws.neon.tech/neondb?sslmode=require`.
+2. **App.** In [Render](https://render.com), choose **New → Blueprint**, then pick this repository. Render reads `render.yaml` and generates `JWT_SECRET` and `ENCRYPTION_KEY` for you. Fill in these three variables:
+   - `DATABASE_URL`: the Neon string from step 1
+   - `PLATFORM_ADMINS`: your email address
+   - `ADMIN_PASSWORD`: 12 or more characters
+3. **First deploy.** It builds the web app, creates the tables, and creates your admin workspace (Enterprise, active). Sign in at `https://<service>.onrender.com` with the email and password from step 2. You can then remove `ADMIN_PASSWORD`.
+
+Free-tier notes:
+- The service sleeps after about 15 minutes with no traffic. The first request after that takes about 30–60 seconds, and mailbox sync and the send queue pause while it sleeps. A free [UptimeRobot](https://uptimerobot.com) monitor on `/api/health` every 10 minutes keeps it awake.
+- Without `RABBITMQ_URL`, bulk sends use the in-process queue, which is fine for one instance. For a real broker, a free [CloudAMQP](https://www.cloudamqp.com) "Little Lemur" plan works: set `RABBITMQ_URL`.
+- `BILLING_DEMO=false` means paid plans need `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`. Set `BILLING_DEMO=true` while trying the app out.
+- For email, WhatsApp, OAuth and telephony, add the same variables listed in `apps/api/.env.example`. OAuth redirect URLs use your `onrender.com` URL.
+
 ## Roadmap
 
 Knowlarity telephony, an opportunities module, GST invoices for subscriptions, and a mobile app with offline check-ins.

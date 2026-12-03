@@ -1,6 +1,7 @@
 // Dedicated delivery worker: `npm run worker`. Scale horizontally by running more of these against the
 // same RABBITMQ_URL and database; set RUN_WORKER=false on the API nodes so only workers send.
 import 'dotenv/config';
+import './lib/env.js';
 import { startQueue } from './lib/queue.js';
 import { assertSecureConfig } from './lib/security.js';
 

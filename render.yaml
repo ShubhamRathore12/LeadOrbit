@@ -1,0 +1,32 @@
+# Render Blueprint — free web service running the API + web app on one URL.
+# Database: a free Neon Postgres (Render's free disk is wiped on restart, so SQLite can't be used there).
+# Deploy: Render dashboard → New → Blueprint → pick this repo → fill in the values marked sync:false.
+services:
+  - type: web
+    name: leadorbit
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build:prod
+    startCommand: npm run start:prod
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL          # Neon → Connection string (turn "Connection pooling" OFF)
+        sync: false
+      - key: PLATFORM_ADMINS       # your email: becomes the first admin + platform console access
+        sync: false
+      - key: ADMIN_PASSWORD        # 12+ chars; password for that first admin account
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "true"
+      - key: BILLING_DEMO          # no Razorpay keys yet → don't let plans activate for free
+        value: "false"
+      - key: COMPANY_NAME
+        value: LeadOrbit

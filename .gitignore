@@ -12,3 +12,4 @@ dist
 coverage
 .zapierapprc
 .vite
+apps/api/prisma/postgres/

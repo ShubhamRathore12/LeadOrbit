@@ -9,6 +9,19 @@ const WHERE_OPS = new Set(['findUnique', 'findUniqueOrThrow', 'findFirst', 'find
 
 export const basePrisma = new PrismaClient();
 
+/** SQLite's LIKE ignores case; Postgres doesn't. Keep search behaving the same everywhere. */
+const isPostgres = /^postgres(ql)?:\/\//.test(process.env.DATABASE_URL ?? '');
+function insensitive(where: any): any {
+  if (!where || typeof where !== 'object') return where;
+  if (Array.isArray(where)) return where.map(insensitive);
+  const out: any = {};
+  for (const [k, v] of Object.entries(where)) {
+    if (v && typeof v === 'object' && !(v instanceof Date) && typeof (v as any).contains === 'string' && !(v as any).mode) out[k] = { ...(v as any), mode: 'insensitive' };
+    else out[k] = v && typeof v === 'object' && !(v instanceof Date) ? insensitive(v) : v;
+  }
+  return out;
+}
+
 /**
  * Tenant-isolating client. Inside an org context, every read/update/delete on a tenant model gets
  * `orgId = <current org>` added to its WHERE, and every create is stamped with it. Code cannot forget
@@ -20,6 +33,7 @@ export const prisma = basePrisma.$extends({
     $allModels: {
       async $allOperations({ model, operation, args, query }) {
         const orgId = currentOrgId();
+        if (isPostgres && (args as any)?.where) args = { ...(args as any), where: insensitive((args as any).where) };
         if (!TENANT_MODELS.has(model)) return query(args);
         if (!orgId) {
           // Safety net: never create tenant rows without an owner org

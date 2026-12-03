@@ -9,8 +9,9 @@
     "worker": "tsx src/worker.ts",
     "build": "tsc -p .",
     "typecheck": "tsc -p . --noEmit",
-    "db:setup": "prisma db push && tsx prisma/seed.ts",
-    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts"
+    "db:setup": "node scripts/db.mjs push && tsx prisma/seed.ts",
+    "db:reset": "prisma db push --force-reset && tsx prisma/seed.ts",
+    "db:generate": "node scripts/db.mjs generate"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
@@ -18,6 +19,7 @@
     "@fastify/helmet": "13.2.0",
     "@fastify/jwt": "^10.2.9",
     "@fastify/rate-limit": "11.2.2",
+    "@fastify/static": "10.1.11",
     "@prisma/client": "^6.19.3",
     "amqplib": "2.3.3",
     "bcryptjs": "^3.0.3",
